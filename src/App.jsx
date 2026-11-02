@@ -2740,7 +2740,10 @@ function Charts({ trades, accounts, acctName, backtests }) {
   for (let i = 0; i < firstDay; i++) calCells.push(null);
   for (let d = 1; d <= daysInMonth; d++) calCells.push(d);
   const dayTrades = selectedDay ? (calDayMap[selectedDay] || { pnl: 0, trades: [] }) : null;
-  
+  const monthKey = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
+  let monthPnl = 0, monthTradesN = 0;
+  Object.entries(calDayMap).forEach(([d, v]) => { if (d.startsWith(monthKey)) { monthPnl += v.pnl; monthTradesN += v.trades.length; } });
+
   // P&L cumulative over time
   const sortedTrades = [...closed].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   let running = 0;
@@ -2923,7 +2926,10 @@ function Charts({ trades, accounts, acctName, backtests }) {
       <div data-shareable style={{ position: "relative", background: C.panel, border: `1px solid ${C.border}`, borderRadius: 10, padding: 18, marginBottom: 16 }}>
         <ShareBtn title="calendar" />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-          <div style={{ fontSize: 9, color: C.muted, letterSpacing: 3 }}>📅 CALENDAR</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <div style={{ fontSize: 9, color: C.muted, letterSpacing: 3 }}>📅 CALENDAR</div>
+            <div style={{ fontFamily: "Bebas Neue, sans-serif", fontSize: 19, letterSpacing: 1, color: monthTradesN === 0 ? C.muted : (monthPnl >= 0 ? C.green : C.red) }}>{fmt(monthPnl)} <span style={{ fontSize: 10, color: C.dim, fontFamily: "Inter, sans-serif", letterSpacing: 0 }}>· {monthTradesN} {monthTradesN === 1 ? "trade" : "trades"}</span></div>
+          </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginRight: 30 }}>
             <button onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y-1); } else setCalMonth(m => m-1); setSelectedDay(null); }} style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text, padding: "4px 10px", borderRadius: 4, cursor: "pointer" }}>‹</button>
             <span style={{ fontSize: 12, fontWeight: 700 }}>{MONTHS[calMonth]} {calYear}</span>
