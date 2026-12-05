@@ -974,7 +974,7 @@ function Compass({ trades, stats, patName, backtests, patternLib, omissions, aiR
 
     // one small AI call, returns plain text (no fragile JSON parsing per call)
     const askAI = async (prompt, maxTokens = 450) => {
-      const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }) });
+      const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }) });
       if (!res.ok) throw new Error("status " + res.status);
       const data = await res.json();
       return (data.content || []).map(b => b.text || "").join("").trim();
@@ -1023,7 +1023,7 @@ function Compass({ trades, stats, patName, backtests, patternLib, omissions, aiR
       const btData = JSON.stringify(backtests.slice(-25).map(b => ({ pair: b.pair, pattern: patName(b.patternId), result: b.result, pnl: b.pnl })));
       const libData = JSON.stringify(patternLib.slice(-40).map(e => ({ pattern: e.pattern_type, pair: e.pair, verdict: e.verdict === "no_es" ? "INVALID" : "VALID", rules: e.rules })));
       const prompt = "You are an expert forex trading coach with full access to this trader's own logged data. Answer the trader's question directly, specifically and honestly, REPLYING IN THE SAME LANGUAGE THE TRADER USED IN THEIR QUESTION, plain text only, no markdown, no preamble. Base your answer ONLY on the data provided; if the data is insufficient, say so plainly. Keep it under 6 sentences unless the question truly needs more. STATS: " + statsData + " REAL_TRADES: " + tradesData + " BACKTESTS: " + btData + " LIBRARY: " + libData + " RULE_LEGEND: " + JSON.stringify(LIB_RULE_LABELS) + " QUESTION: " + q;
-      const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 700, messages: [{ role: "user", content: prompt }] }) });
+      const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: 700, messages: [{ role: "user", content: prompt }] }) });
       if (!res.ok) throw new Error("status " + res.status);
       const data = await res.json();
       setQAnswer((data.content || []).map(b => b.text || "").join("").trim() || "(no answer)");
@@ -1179,7 +1179,7 @@ function Reflections({ reflections, onSave }) {
     try {
       const data = reflections.map((r, i) => ({ i, text: (r.text || "").slice(0, 240), category: r.category, pair: r.pair, tf: r.timeframe, date: (r.created_at || "").slice(0, 10) }));
       const prompt = "You are helping a trader search and reason over THEIR OWN reflections (personal trading notes). Answer their question directly, WRITING THE ANSWER IN THE SAME LANGUAGE THE TRADER USED IN THEIR QUESTION, plain text, no markdown, no preamble. Reply ONLY with valid JSON (keys in English): {\"answer\":\"2-5 sentence answer synthesizing what they noted, in the trader's language\",\"matches\":[indices of the reflections most relevant to the question, most relevant first]}. If nothing fits, say so plainly and use an empty matches array. REFLECTIONS: " + JSON.stringify(data) + " QUESTION: " + qq;
-      const r = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 900, messages: [{ role: "user", content: prompt }] }) });
+      const r = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: 900, messages: [{ role: "user", content: prompt }] }) });
       if (!r.ok) throw new Error("s" + r.status);
       const d = await r.json();
       let txt = (d.content || []).map(b => b.text || "").join("").trim().replace(/```json|```/g, "").trim();
@@ -1354,7 +1354,7 @@ function SetupCheck({ trades, backtests, patternLib, patName, reflections }) {
       const setup = { pair: pair || "unspecified", direction, pattern: setupPatLabel(ptype), timeframe: tf, session: session || "unspecified", rulesMet: rules, notes: notes || "none" };
       const stats = { realForThisPairDir: { wins: rtW, losses: rtL }, backtestForThisPairDir: { wins: btW, losses: btL }, libraryForThisPattern: { valid: libValid, invalid: libInvalid }, statisticalProbability: { estimatePct: pct, nSimilarRealTrades: prob.n, rangeLowPct: Math.round(prob.low * 100), rangeHighPct: Math.round(prob.high * 100), confidence: prob.conf } };
       const prompt = "You are an expert forex trading coach giving a SECOND OPINION on a setup the trader is considering RIGHT NOW, based ONLY on their own logged history. Be honest and specific; if the data is thin, say so plainly. This is decision-support, not a signal - the trader makes the final call. A STATISTICAL probability was already computed from their real trades and is in HARD_STATS.statisticalProbability; treat that number as the ground truth for probability, reference it in plain words, and never invent a different percentage. Reply ONLY with valid JSON, no markdown, no preamble, exactly this shape: {\"verdict\":\"short punchy label\",\"confidence\":\"strong|moderate|weak|mixed\",\"reasons\":[\"...\",\"...\"],\"rulesCheck\":\"one short paragraph on the 8 rules for this setup\",\"dataNote\":\"what their real trades + backtests + library say about this pattern/pair/direction, cite numbers\",\"similar\":[indices of the most similar LIBRARY cases, most relevant first],\"fromYourReflections\":\"if any of the trader's REFLECTIONS is relevant to THIS setup, quote or paraphrase it and note it came from their own reflections; otherwise empty string\"}. RULE_LEGEND: " + JSON.stringify(TRADE_RULES) + " SETUP_BEING_CONSIDERED: " + JSON.stringify(setup) + " HARD_STATS: " + JSON.stringify(stats) + " LIBRARY: " + JSON.stringify(lib) + " REFLECTIONS: " + JSON.stringify(refl) + " REAL_TRADES: " + JSON.stringify(realD) + " BACKTESTS: " + JSON.stringify(btD);
-      const r = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 1100, messages: [{ role: "user", content: prompt }] }) });
+      const r = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: 1100, messages: [{ role: "user", content: prompt }] }) });
       if (!r.ok) throw new Error("s" + r.status);
       const d = await r.json();
       let txt = (d.content || []).map(b => b.text || "").join("").trim().replace(/```json|```/g, "").trim();
@@ -1669,7 +1669,7 @@ PATTERN RULES: ${JSON.stringify(patRules)}
 HISTORY: ${JSON.stringify(history)}
 JSON: {"message":"2-3 sentences of direct coaching based on this result and their history","emoji":"one relevant emoji","tone":"positive|warning|neutral"}`;
       try {
-        const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 200, messages: [{ role: "user", content: prompt }] }) });
+        const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: 200, messages: [{ role: "user", content: prompt }] }) });
         const data = await res.json();
         const text = (data.content || []).map(b => b.text || "").join("");
         setMiniCoach(JSON.parse(text.replace(/```json|```/g, "").trim()));
@@ -1903,7 +1903,7 @@ JSON format:
     try {
       const res = await fetch("/.netlify/functions/claude", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 600, messages: [{ role: "user", content: prompt }] })
+        body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: 1200, messages: [{ role: "user", content: prompt }] })
       });
       const data = await res.json();
       const text = (data.content || []).map(b => b.text || "").join("");
@@ -2221,7 +2221,7 @@ function FightRounds({ tables, onSave }) {
 
 // ===== AGENTES IA — helpers compartidos =====
 async function agentAsk(prompt, max = 900) {
-  const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: max, messages: [{ role: "user", content: prompt }] }) });
+  const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: max, messages: [{ role: "user", content: prompt }] }) });
   if (!res.ok) throw new Error("s" + res.status);
   const d = await res.json();
   return (d.content || []).map(x => x.text || "").join("").trim();
@@ -2335,7 +2335,7 @@ async function runAgent(task, data, setTrace) {
   const messages = [{ role: "user", content: task }];
   const trace = [];
   for (let step = 0; step < 6; step++) {
-    const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 1100, tools: AGENT_TOOLS, messages }) });
+    const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: 1100, tools: AGENT_TOOLS, messages }) });
     if (!res.ok) throw new Error("s" + res.status);
     const d = await res.json();
     messages.push({ role: "assistant", content: d.content || [] });
@@ -2354,7 +2354,7 @@ async function runAgent(task, data, setTrace) {
     return { text: (d.content || []).filter(b => b.type === "text").map(b => b.text).join("").trim(), trace };
   }
   messages.push({ role: "user", content: "Concluye ahora con tu veredicto final en el formato pedido, basándote solo en lo que ya investigaste." });
-  const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 1100, messages }) });
+  const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: 1100, messages }) });
   const d = await res.json();
   return { text: (d.content || []).filter(b => b.type === "text").map(b => b.text).join("").trim(), trace };
 }
@@ -3073,7 +3073,7 @@ function BacktestLog({ backtests, trades, patterns, patName, pairs, onView }) {
     try {
       const data = JSON.stringify(backtests.slice(-40).map(b => ({ date: b.date, pair: b.pair, type: b.type, pattern: patName(b.patternId), tf: b.timeframe, session: b.session, result: b.result, pnl: b.pnl, rules: b.rules, why: (b.reason||"").slice(0,160), notes: (b.notes||"").slice(0,160) })));
       const prompt = "You are an expert forex trading coach. Answer the trader's question about THEIR OWN backtests (setups they studied but did not trade live), directly and specifically, REPLYING IN THE SAME LANGUAGE THE TRADER USED IN THEIR QUESTION, plain text only, no markdown, no preamble. Base your answer ONLY on the backtest data provided; if insufficient, say so. Under 6 sentences unless truly needed. BACKTESTS: " + data + " QUESTION: " + qq;
-      const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 700, messages: [{ role: "user", content: prompt }] }) });
+      const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: 700, messages: [{ role: "user", content: prompt }] }) });
       if (!res.ok) throw new Error("s" + res.status);
       const d = await res.json();
       setAns((d.content || []).map(x => x.text || "").join("").trim() || "(no answer)");
@@ -3236,7 +3236,7 @@ PATTERN RULES: ${JSON.stringify(patRules)}
 REAL TRADES HISTORY: ${JSON.stringify(realTrades)}
 JSON: {"setupQuality":"rate the setup quality 1-10 and explain","comparedToReal":"how does this compare to their real traded setups?","missedOpportunity":"was this a good setup they should have taken?","patternConsistency":"is this consistent with their winning patterns?","keyLesson":"the most important lesson from this analysis","recommendation":"should they focus on taking more setups like this?"}`;
     try {
-      const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 600, messages: [{ role: "user", content: prompt }] }) });
+      const res = await fetch("/.netlify/functions/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "claude-sonnet-5-5", thinking: { type: "between_tools" }, max_tokens: 600, messages: [{ role: "user", content: prompt }] }) });
       const data = await res.json();
       const text = (data.content || []).map(b => b.text || "").join("");
       setAiAnalysis(JSON.parse(text.replace(/```json|```/g, "").trim()));
