@@ -14,7 +14,6 @@ exports.handler = async (event) => {
       body: JSON.stringify(body)
     });
     const data = await response.json();
-    console.log(JSON.stringify(data).slice(0, 800));
     return {
       statusCode: 200,
       headers: { 
